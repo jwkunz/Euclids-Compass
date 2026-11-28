@@ -23,7 +23,7 @@ jobs:
         run: node scripts/version.mjs check "${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || '' }}"
 
   android:
-    name: Android debug APK
+    name: Android release APK
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -32,14 +32,32 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: gradle/actions/setup-gradle@v4
+      - name: Load the release signing key
+        if: github.event_name != 'pull_request'
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          test -n "$KEYSTORE_BASE64"
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "RELEASE_STORE_FILE=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
       - name: Build APK (Gradle bundles web/euclids-compass.html)
-        run: ./gradlew :app:assembleDebug --no-daemon
+        env:
+          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
+          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --no-daemon
         working-directory: Android
-      - run: cp Android/app/build/outputs/apk/debug/app-debug.apk "$RUNNER_TEMP/euclids-compass-debug.apk"
+      - name: Collect the APK and check its signature
+        run: |
+          apk=$(ls Android/app/build/outputs/apk/release/app-release*.apk)
+          if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+            "$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)/apksigner" verify --print-certs "$apk"
+          fi
+          cp "$apk" "$RUNNER_TEMP/euclids-compass.apk"
       - uses: actions/upload-artifact@v4
         with:
           name: euclids-compass-apk
-          path: ${{ runner.temp }}/euclids-compass-debug.apk
+          path: ${{ runner.temp }}/euclids-compass.apk
           if-no-files-found: error
 
   release:
@@ -61,7 +79,7 @@ jobs:
           TAG: ${{ github.ref_name }}
         run: |
           cp web/euclids-compass.html "euclids-compass-$TAG.html"
-          mv artifacts/euclids-compass-debug.apk "euclids-compass-$TAG-debug.apk"
+          mv artifacts/euclids-compass.apk "euclids-compass-$TAG.apk"
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --title "Euclid's Compass $TAG" --generate-notes \
             "euclids-compass-$TAG.html#Euclid's Compass (single HTML file)" \
-            "euclids-compass-$TAG-debug.apk#Euclid's Compass (Android debug APK)"
+            "euclids-compass-$TAG.apk#Euclid's Compass (Android APK)"

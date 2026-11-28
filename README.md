@@ -2,7 +2,7 @@
 
 ![Euclid's Compass logo](web/euclids-compass-logo.png)
 
-**Version 1.2.0**
+**Version 1.2.1**
 
 **Euclid's Compass** is a single-file, offline-capable web app for doing straightedge-and-compass
 constructions — the same constructions Euclid works through in the *Elements* — in an interactive
@@ -17,7 +17,7 @@ fonts). It also ships as an Android app that wraps the same file in a WebView.
 | Where | What |
 |-------|------|
 | **[jwkunz.github.io/Euclids-Compass](https://jwkunz.github.io/Euclids-Compass/)** | The web app, always the latest `main` (deployed by GitHub Pages) |
-| **[Releases](https://github.com/jwkunz/Euclids-Compass/releases)** | `euclids-compass-vX.Y.Z.html`, a single file you can save and open locally, and `euclids-compass-vX.Y.Z-debug.apk`, the Android app |
+| **[Releases](https://github.com/jwkunz/Euclids-Compass/releases)** | `euclids-compass-vX.Y.Z.html`, a single file you can save and open locally, and `euclids-compass-vX.Y.Z.apk`, the Android app |
 
 ---
 
@@ -134,11 +134,11 @@ cd Android
 adb install -r app/build/outputs/apk/debug/app-debug.apk
 ```
 
-The APK is a debug build; a Play Store upload needs a signed release build, which is not set up here.
+CI signs the release APK with the key in the repository's `RELEASE_*` secrets. A local `assembleRelease` without them produces an unsigned APK.
 
 ## Continuous integration
 
-- **`ci.yml`** runs on pushes to `main`, tags and pull requests: checks the version files agree and builds the debug APK.
+- **`ci.yml`** runs on pushes to `main`, tags and pull requests: checks the version files agree and builds the release APK.
 - **On a `v*` tag** it also publishes a GitHub release containing the HTML file and the APK.
 - **`pages.yml`** deploys `web/euclids-compass.html` to GitHub Pages on every push to `main`.
 
